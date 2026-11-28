@@ -1,9 +1,8 @@
 # Imports de librerias.
 
 from fastapi import APIRouter, HTTPException
-from schemas.partido import Partido
+from schemas.partido import PartidoEntrada, PartidoSalida
 from database import conexion
-from typing import Optional
 
 # Declaracion de router.
 
@@ -13,23 +12,25 @@ consulta_insertar_partido = "INSERT INTO partidos (jornada, equipo_rival,fecha, 
 consulta_obtener_partidos = "SELECT * FROM partidos;"
 consultas_obtener_partido_especifico_id = "SELECT * FROM partidos WHERE id = ?;"
 consulta_eliminar_partido = "DELETE FROM partidos WHERE id = ?;"
-consulta_modificacion_partido = "UPDATE partidos SET jornada = ? equipo_rival = ?, fecha = ?, goles_a_favor = ?, goles_en_contra = ? WHERE id = ?;"
+consulta_modificacion_partido = "UPDATE partidos SET jornada = ? ,equipo_rival = ?, fecha = ?, goles_a_favor = ?, goles_en_contra = ? WHERE id = ?;"
 consultas_obtener_partido_especifico_jornada = "SELECT * FROM partidos WHERE jornada = ?;"
 
 # Endpoint para añadir partidos.
 
-@router.post("")
-async def añadir_partido(partido: Partido):
+@router.post("", response_model=PartidoSalida)
+async def añadir_partido(partido: PartidoEntrada):
     con, cur = conexion.conexion_sql()
     try:
         cur.execute(consulta_insertar_partido, (partido.jornada, partido.equipo_rival, partido.fecha.isoformat(), partido.goles_a_favor, partido.goles_en_contra))
+        partido_id = cur.lastrowid
+        partido_salida = PartidoSalida(jornada=partido.jornada, equipo_rival=partido.equipo_rival, fecha=partido.fecha, goles_a_favor=partido.goles_a_favor, goles_en_contra=partido.goles_en_contra, id=partido_id)
         con.commit()
     finally:
         con.close()
-    return partido
+    return partido_salida
 
 # Endpoint para consultar partidos.
-@router.get("")
+@router.get("", response_model=list[PartidoSalida])
 async def consulta_partidos(jornada: int | None = None):
     con, cur = conexion.conexion_sql()
     try:
@@ -41,11 +42,12 @@ async def consulta_partidos(jornada: int | None = None):
             consulta = consultas_obtener_partido_especifico_jornada
         cur.execute(consulta, tupla)
         partidos = cur.fetchall()
+        lista_partidos = [dict(partido) for partido in partidos]
     finally:
         con.close()
-    return partidos
+    return lista_partidos
 
-@router.get("/{partido_id}")
+@router.get("/{partido_id}", response_model=PartidoSalida)
 async def consultas_partido_especifico(partido_id: int):
     con, cur = conexion.conexion_sql()
     try:
@@ -53,29 +55,31 @@ async def consultas_partido_especifico(partido_id: int):
         partido = cur.fetchone()
         if partido is None:
             raise HTTPException(status_code=404, detail= "Este partido no existe.")
+        partido_dic = dict(partido)
     finally:
         con.close()
-    return partido
+    return partido_dic
 
 @router.delete("/{partido_id}", status_code=204)
 async def eliminar_partido(partido_id: int):
     con, cur = conexion.conexion_sql()
     try:
         cur.execute(consulta_eliminar_partido,(partido_id,))
-        con.commit()
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail= "Este partido no existe.")
+        con.commit()
     finally:
         con.close()
 
-@router.put("/{partido_id}")
-async def modificar_partido(partido: Partido, partido_id: int):
+@router.put("/{partido_id}", response_model=PartidoSalida)
+async def modificar_partido(partido: PartidoEntrada, partido_id: int):
     con, cur = conexion.conexion_sql()
     try:
         cur.execute(consulta_modificacion_partido, (partido.jornada, partido.equipo_rival, partido.fecha.isoformat(), partido.goles_a_favor, partido.goles_en_contra, partido_id))
-        con.commit()
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail= "Este partido no existe.")
+        partido_salida = PartidoSalida(jornada = partido.jornada, equipo_rival = partido.equipo_rival, fecha = partido.fecha, goles_a_favor = partido.goles_a_favor, goles_en_contra = partido.goles_en_contra, id = partido_id)
+        con.commit()
     finally:
         con.close()
-    return partido
+    return partido_salida
