@@ -1,4 +1,8 @@
+# Imports de librerias
+
 from pydantic import BaseModel, Field
+
+# Modelo de entrada de estadisticas.
 
 class EstadisticasEntrada(BaseModel):
     minutos: int = Field(ge=0)
@@ -13,3 +17,9 @@ class EstadisticasEntrada(BaseModel):
     regates_exitosos: int = Field(ge=0)
     goles: int = Field(ge=0)
     asistencias: int = Field(ge=0)
+
+# Modelo de salida de estadisticas.
+
+class EstadisticasSalidas(EstadisticasEntrada):
+    id: int = Field(ge=0)
+    partido_id: int = Field(ge=0)
