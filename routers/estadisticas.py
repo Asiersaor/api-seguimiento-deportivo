@@ -1,58 +1,57 @@
 # Imports de librerias.
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from database import conexion
+from sqlite3 import IntegrityError
 from schemas.estadistica import EstadisticasEntrada, EstadisticasSalidas
 
 # Declaracion de router.
 
-router = APIRouter(prefix= "/estadisticas", tags=["Estadisticas por partido"])
+router = APIRouter(prefix= "/partidos", tags=["Estadisticas por partido"])
 
 # Consultas SQL para los endpoints.
 
-consulta_añadir_jugador = "INSERT INTO estadisticas (minutos, tiros_totales, tiros_puerta, pases_totales, pases_completados, pases_interceptados, perdidas, recuperaciones, regates_intentados, regates_exitosos, goles, asistencias, id_jugador) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?);"
+consulta_añadir_estadisticas = "INSERT INTO estadisticas (jugador_id, partido_id, minutos, tiros_totales, tiros_puerta, pases_totales, pases_completados, pases_interceptados, perdidas, recuperaciones, regates_intentados, regates_exitosos, goles, asistencias) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?);"
+consulta_jugador_id = "SELECT * FROM jugadores WHERE id = ?;"
+consulta_partido_id = "SELECT * FROM partidos WHERE id = ?;"
 
-#@router.post("", response_model=EstadisticasSalidas)
-#def añadir_estadisticas(jugador: EstadisticasEntrada):
-#    con, cur = conexion.conexion_sql()
-#        cur.execute(consulta_añadir_jugador, 
-#    try:
-#                    (
-#                        jugador.minutos, 
-#                        jugador.tiros_totales, 
-#                        jugador.pases_totales, 
-#                        jugador.tiros_puerta, 
-#                        jugador.pases_completados, 
-#                        jugador.pases_interceptados, 
-#                        jugador.perdidas, 
-#                        jugador.recuperaciones, 
-#                        jugador.regates_intentados, 
-#                        jugador.regates_exitosos, 
-#                        jugador.goles, 
-#                        jugador.asistencias,
-#                        jugador.jugador_id,
-#                        ))
-#        jugador_identificador = cur.lastrowid
-#        objeto_jugador = EstadisticasSalidas(
-#                                            minutos=jugador.minutos,
-#                                            tiros_totales=jugador.tiros_totales,
-#                                            tiros_puerta=jugador.tiros_puerta, 
-#                                            pases_totales=jugador.pases_totales,
-#                                            pases_completados=jugador.pases_completados,
-#                                            pases_interceptados=jugador.pases_interceptados,
-#                                            perdidas=jugador.perdidas,
-#                                            recuperaciones=jugador.recuperaciones,
-#                                            regates_intentados=jugador.regates_intentados,
-#                                            regates_exitosos=jugador.regates_exitosos,
-#                                            goles=jugador.goles,
-#                                            asistencias=jugador.asistencias,
-#                                            jugador_id=jugador.jugador_id,
-#                                            id=jugador_identificador,
-#                                            partido_id=jugador.partido_id
-#                                            )
-#       con.commit()
-#    finally:
-#        con.close()
-#    return objeto_jugador
+# Endpoint para añadir estadisticas.
 
-# Operacion de acceso a los partidos.
+@router.post("/{partido_id}/{jugador_id}/estadisticas", response_model=EstadisticasSalidas)
+def añadir_estadisticas(partido_id: int, jugador_id: int, datos: EstadisticasEntrada):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_jugador_id, (jugador_id,))
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado el jugador.")
+        cur.execute(consulta_partido_id, (partido_id,))
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado el partido.")
+        try:
+            cur.execute(consulta_añadir_estadisticas, 
+                    (
+                        jugador_id , partido_id, datos.minutos, 
+                        datos.tiros_totales, datos.tiros_puerta, datos.pases_totales, 
+                        datos.pases_completados, datos.pases_interceptados, datos.perdidas, 
+                        datos.recuperaciones, datos.regates_intentados, datos.regates_exitosos,
+                        datos.goles, datos.asistencias
+                    ))
+        except IntegrityError:
+            raise HTTPException(status_code=409, detail="Ya existe estadística de este jugador en este partido")
+        id = cur.lastrowid
+        estadisticas_salida = EstadisticasSalidas(
+                        minutos=datos.minutos, tiros_totales=datos.tiros_totales,
+                        tiros_puerta=datos.tiros_puerta, pases_totales=datos.pases_totales, pases_completados=datos.pases_completados,
+                        pases_interceptados=datos.pases_interceptados, perdidas=datos.perdidas, recuperaciones=datos.recuperaciones,
+                        regates_intentados=datos.regates_intentados, regates_exitosos=datos.regates_exitosos, goles=datos.goles,
+                        asistencias=datos.asistencias, id=id, jugador_id=jugador_id, partido_id= partido_id
+                                                )
+        con.commit()
+    finally:
+        con.close()
+    return estadisticas_salida
+
+# Endpoint para consultar estadisticas.
+
+
+        

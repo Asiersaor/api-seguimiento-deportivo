@@ -22,4 +22,5 @@ class EstadisticasEntrada(BaseModel):
 
 class EstadisticasSalidas(EstadisticasEntrada):
     id: int = Field(ge=0)
+    jugador_id: int = Field(ge=0)
     partido_id: int = Field(ge=0)

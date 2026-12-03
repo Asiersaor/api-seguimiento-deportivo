@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException
 from database import conexion
 from schemas.jugador import JugadorEntrada, JugadorSalida
+from schemas.estadistica import EstadisticasSalidas
 
 # Declaracion de router.
 
@@ -14,6 +15,8 @@ consulta_jugadores_totales = "SELECT * FROM jugadores;"
 consulta_jugador = "SELECT * FROM jugadores WHERE id = ?;"
 consulta_eliminar_jugador = "DELETE FROM jugadores WHERE id = ?;"
 consulta_modificacion_jugador = "UPDATE jugadores SET nombre = ? ,dorsal = ?, posicion = ?, equipo = ? WHERE id = ?;"
+consulta_estadisticas = "SELECT * FROM estadisticas WHERE jugador_id = ?;"
+
 
 # Endpoint para añadir jugadores.
 @router.post("",response_model=JugadorSalida)
@@ -65,7 +68,7 @@ def eliminar_jugador(jugador_id: int):
         con.commit()
     finally:
         con.close()
-        
+
 # Enpoint para modificar jugadores especificos.
 @router.put("/{jugador_id}", response_model=JugadorSalida)
 def modificar_jugador(jugador: JugadorEntrada, jugador_id: int):
@@ -79,5 +82,20 @@ def modificar_jugador(jugador: JugadorEntrada, jugador_id: int):
     finally:
         con.close()
     return objeto_jugador
+
+@router.get("/{jugador_id}/estadisticas", response_model=list[EstadisticasSalidas])
+def consultar_estadisticas(jugador_id: int):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_jugador,(jugador_id,))
+        busqueda_jugador = cur.fetchone()
+        if busqueda_jugador is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado este jugador.")
+        cur.execute(consulta_estadisticas, (jugador_id,))
+        estadistica_jugador = cur.fetchall()
+        estadisticas = [dict(jugador) for jugador in estadistica_jugador]
+    finally:
+        con.close()
+    return estadisticas
 
 
