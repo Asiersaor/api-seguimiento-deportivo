@@ -36,3 +36,13 @@ CREATE TABLE IF NOT EXISTS estadisticas(
     UNIQUE(jugador_id, partido_id)
 );
 
+CREATE TABLE IF NOT EXISTS eventos(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    partido_id INTEGER NOT NULL,
+    jugador_id INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    minuto INTEGER NOT NULL,
+    x REAL NOT NULL,
+    y REAL NOT NULL,
+    exito BOOLEAN NOT NULL
+);
