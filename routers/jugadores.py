@@ -1,0 +1,101 @@
+# Imports de librerias.
+
+from fastapi import APIRouter, HTTPException
+from database import conexion
+from schemas.jugador import JugadorEntrada, JugadorSalida
+from schemas.estadistica import EstadisticasSalidas
+
+# Declaracion de router.
+
+router = APIRouter(prefix= "/jugadores", tags=["Jugadores"])
+
+# Consultas SQL para los Endpoints
+consulta_añadir_jugador = "INSERT INTO jugadores (nombre, dorsal, posicion, equipo) VALUES (?,?,?,?);"
+consulta_jugadores_totales = "SELECT * FROM jugadores;"
+consulta_jugador = "SELECT * FROM jugadores WHERE id = ?;"
+consulta_eliminar_jugador = "DELETE FROM jugadores WHERE id = ?;"
+consulta_modificacion_jugador = "UPDATE jugadores SET nombre = ? ,dorsal = ?, posicion = ?, equipo = ? WHERE id = ?;"
+consulta_estadisticas = "SELECT * FROM estadisticas WHERE jugador_id = ?;"
+
+
+# Endpoint para añadir jugadores.
+@router.post("",response_model=JugadorSalida)
+def añadir_jugador(jugador: JugadorEntrada):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_añadir_jugador, (jugador.nombre, jugador.dorsal, jugador.posicion, jugador.equipo))
+        jugador_identificador = cur.lastrowid
+        objeto_jugador = JugadorSalida(nombre=jugador.nombre, dorsal=jugador.dorsal, posicion=jugador.posicion, equipo=jugador.equipo, id=jugador_identificador)
+        con.commit()
+    finally:
+        con.close()
+    return objeto_jugador
+
+# Endpoint para consultar jugadores.
+@router.get("", response_model=list[JugadorSalida])
+def consulta_jugadores():
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_jugadores_totales)
+        jugadores = cur.fetchall()
+        lista_jugadores = [dict(jugador) for jugador in jugadores]
+    finally:
+        con.close()
+    return lista_jugadores
+
+# Enpoint para consultar jugadores especificos.
+@router.get("/{jugador_id}", response_model=JugadorSalida)
+def consulta_jugador_especifico(jugador_id: int):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_jugador, (jugador_id,))
+        jugador = cur.fetchone()
+        if jugador is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado al jugador")
+        jugador_dict = dict(jugador)
+    finally:
+        con.close()
+    return jugador_dict
+
+# Enpoint para eliminar jugadores especificos.
+@router.delete("/{jugador_id}", status_code=204)
+def eliminar_jugador(jugador_id: int):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_eliminar_jugador, (jugador_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="No se ha encontrado al jugador")
+        con.commit()
+    finally:
+        con.close()
+
+# Enpoint para modificar jugadores especificos.
+@router.put("/{jugador_id}", response_model=JugadorSalida)
+def modificar_jugador(jugador: JugadorEntrada, jugador_id: int):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_modificacion_jugador, (jugador.nombre, jugador.dorsal, jugador.posicion, jugador.equipo, jugador_id))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="No se ha encontrado al jugador")
+        objeto_jugador = JugadorSalida(nombre=jugador.nombre, dorsal=jugador.dorsal, posicion=jugador.posicion, equipo=jugador.equipo, id=jugador_id)
+        con.commit()
+    finally:
+        con.close()
+    return objeto_jugador
+
+@router.get("/{jugador_id}/estadisticas", response_model=list[EstadisticasSalidas])
+def consultar_estadisticas(jugador_id: int):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_jugador,(jugador_id,))
+        busqueda_jugador = cur.fetchone()
+        if busqueda_jugador is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado este jugador.")
+        cur.execute(consulta_estadisticas, (jugador_id,))
+        estadistica_jugador = cur.fetchall()
+        estadisticas = [dict(jugador) for jugador in estadistica_jugador]
+    finally:
+        con.close()
+    return estadisticas
+
+

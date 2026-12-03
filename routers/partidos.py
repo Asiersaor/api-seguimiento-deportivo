@@ -8,6 +8,7 @@ from database import conexion
 
 router = APIRouter(prefix="/partidos", tags=["Partidos jugados"])
 
+# Consultas de SQL para los endpoints.
 consulta_insertar_partido = "INSERT INTO partidos (jornada, equipo_rival,fecha, goles_a_favor,goles_en_contra) VALUES (?,?,?,?,?);"
 consulta_obtener_partidos = "SELECT * FROM partidos;"
 consultas_obtener_partido_especifico_id = "SELECT * FROM partidos WHERE id = ?;"
@@ -16,9 +17,8 @@ consulta_modificacion_partido = "UPDATE partidos SET jornada = ? ,equipo_rival =
 consultas_obtener_partido_especifico_jornada = "SELECT * FROM partidos WHERE jornada = ?;"
 
 # Endpoint para añadir partidos.
-
 @router.post("", response_model=PartidoSalida)
-async def añadir_partido(partido: PartidoEntrada):
+def añadir_partido(partido: PartidoEntrada):
     con, cur = conexion.conexion_sql()
     try:
         cur.execute(consulta_insertar_partido, (partido.jornada, partido.equipo_rival, partido.fecha.isoformat(), partido.goles_a_favor, partido.goles_en_contra))
@@ -31,7 +31,7 @@ async def añadir_partido(partido: PartidoEntrada):
 
 # Endpoint para consultar partidos.
 @router.get("", response_model=list[PartidoSalida])
-async def consulta_partidos(jornada: int | None = None):
+def consulta_partidos(jornada: int | None = None):
     con, cur = conexion.conexion_sql()
     try:
         if jornada is None:
@@ -47,8 +47,9 @@ async def consulta_partidos(jornada: int | None = None):
         con.close()
     return lista_partidos
 
+# Endpoint para consultar partidos especificos.
 @router.get("/{partido_id}", response_model=PartidoSalida)
-async def consultas_partido_especifico(partido_id: int):
+def consultas_partido_especifico(partido_id: int):
     con, cur = conexion.conexion_sql()
     try:
         cur.execute(consultas_obtener_partido_especifico_id,(partido_id,))
@@ -60,8 +61,9 @@ async def consultas_partido_especifico(partido_id: int):
         con.close()
     return partido_dic
 
+# Endpoint para eliminar partidos especificos.
 @router.delete("/{partido_id}", status_code=204)
-async def eliminar_partido(partido_id: int):
+def eliminar_partido(partido_id: int):
     con, cur = conexion.conexion_sql()
     try:
         cur.execute(consulta_eliminar_partido,(partido_id,))
@@ -71,8 +73,9 @@ async def eliminar_partido(partido_id: int):
     finally:
         con.close()
 
+# Endpoint para modificar partidos especificos.
 @router.put("/{partido_id}", response_model=PartidoSalida)
-async def modificar_partido(partido: PartidoEntrada, partido_id: int):
+def modificar_partido(partido: PartidoEntrada, partido_id: int):
     con, cur = conexion.conexion_sql()
     try:
         cur.execute(consulta_modificacion_partido, (partido.jornada, partido.equipo_rival, partido.fecha.isoformat(), partido.goles_a_favor, partido.goles_en_contra, partido_id))
