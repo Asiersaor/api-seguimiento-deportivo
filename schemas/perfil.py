@@ -1,0 +1,16 @@
+from pydantic import BaseModel
+from schemas.estadistica import EstadisticasEntrada
+
+class RadarSalida(BaseModel):
+    pase: float
+    regate: float
+    tiro: float
+    defensa: float
+    participacion: float
+    eficacia: float
+
+class PerfilJugadorSalida(BaseModel):
+    jugador_id: int
+    partidos_jugados: int
+    totales: EstadisticasEntrada
+    radar: RadarSalida
