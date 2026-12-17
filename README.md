@@ -1,7 +1,172 @@
-# Proyecto propio, API Rendimiento deportivo.
+# API de Estadísticas de Futbolistas
 
-Aplicacion para el registro de rendimiento deportivo en categorias bajas de futbol.
+API REST para registrar el rendimiento de futbolistas en categorías bajas de fútbol, con un
+dashboard web que muestra el **perfil de cada jugador** y un **radar de fortalezas y debilidades**.
 
-## Framework y lenguaje.
+El backend hace todos los cálculos; el dashboard solo consume la API y dibuja los resultados.
 
-Como lenguaje de programacion, estoy usando Python 3.14.4. Como framework estoy usando FastAPI.
+![Dashboard Streamlit](docs/dashboard.png)
+
+## Stack
+
+| Pieza | Tecnología |
+| --- | --- |
+| Lenguaje | Python 3.14 |
+| API | FastAPI + Pydantic |
+| Base de datos | SQLite (librería estándar `sqlite3`, sin ORM) |
+| Dashboard | Streamlit + Plotly |
+| Cliente HTTP | requests |
+
+## Funcionalidades
+
+- **Jugadores**: CRUD completo (`nombre`, `dorsal`, `posicion`, `equipo`).
+- **Partidos**: CRUD completo (`jornada`, `equipo_rival`, `fecha`, `goles_a_favor`, `goles_en_contra`).
+- **Estadísticas**: CRUD de las estadísticas de un jugador en un partido (12 campos, únicos por jugador y partido) y consulta de todas las de un jugador.
+- **Perfil del jugador** (`GET /jugadores/{id}/perfil`): partidos jugados, totales acumulados y radar de 6 ejes.
+- **Dashboard Streamlit**: buscador por nombre, equipo o dorsal, tarjetas de totales, radar Plotly y puntuación por eje.
+- **Gestión desde el dashboard**: pestañas para crear, editar y eliminar jugadores, partidos y estadísticas sin salir de la aplicación.
+
+## Estructura del proyecto
+
+```
+API-Estadisticas-Futbolistas/
+├── main.py                 # Aplicación FastAPI, registro de routers y creación de tablas
+├── database/
+│   ├── conexion.py         # conexion_sql() y crear_tablas()
+│   └── consultas.sql       # Esquema de las tablas
+├── routers/
+│   ├── jugadores.py        # CRUD de jugadores + estadísticas + perfil
+│   ├── partidos.py         # CRUD de partidos
+│   └── estadisticas.py     # Alta, edición y borrado de estadísticas
+├── schemas/                # Modelos Pydantic de entrada y salida
+│   ├── jugador.py
+│   ├── partido.py
+│   ├── estadistica.py
+│   └── perfil.py
+├── services/
+│   └── analisis.py         # Cálculos puros: totales, porcentajes, radar y perfil
+├── dashboard/
+│   └── app.py              # Aplicación Streamlit
+├── .streamlit/
+│   └── config.toml         # Tema oscuro del dashboard
+├── docs/
+│   └── dashboard.png       # Captura del dashboard
+└── requirements.txt
+```
+
+## Instalación y arranque
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+**1. API** (crea la base de datos `database/futbol.db` al arrancar):
+
+```bash
+uvicorn main:app --reload
+```
+
+- API: http://127.0.0.1:8000
+- Documentación interactiva (Swagger): http://127.0.0.1:8000/docs
+
+**2. Dashboard** (en otra terminal, con la API en marcha):
+
+```bash
+streamlit run dashboard/app.py
+```
+
+- Dashboard: http://localhost:8501
+
+El dashboard usa `http://127.0.0.1:8000` por defecto; se puede cambiar con la variable de
+entorno `API_URL`.
+
+## Endpoints
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/` | Comprobación de que la API está en marcha |
+| POST | `/jugadores` | Crear jugador |
+| GET | `/jugadores` | Listar jugadores |
+| GET | `/jugadores/{jugador_id}` | Obtener un jugador |
+| PUT | `/jugadores/{jugador_id}` | Modificar un jugador |
+| DELETE | `/jugadores/{jugador_id}` | Eliminar un jugador |
+| GET | `/jugadores/{jugador_id}/estadisticas` | Estadísticas por partido de un jugador |
+| GET | `/jugadores/{jugador_id}/perfil` | Perfil con totales y radar |
+| POST | `/partidos` | Crear partido |
+| GET | `/partidos` | Listar partidos |
+| GET | `/partidos/{partido_id}` | Obtener un partido |
+| PUT | `/partidos/{partido_id}` | Modificar un partido |
+| DELETE | `/partidos/{partido_id}` | Eliminar un partido |
+| POST | `/partidos/{partido_id}/{jugador_id}/estadisticas` | Registrar estadísticas de un jugador en un partido |
+| PUT | `/partidos/{partido_id}/{jugador_id}/estadisticas` | Editar estadísticas de un jugador en un partido |
+| DELETE | `/partidos/{partido_id}/{jugador_id}/estadisticas` | Borrar estadísticas de un jugador en un partido |
+
+Los datos se pueden gestionar desde las pestañas del dashboard o, si se prefiere, desde **`/docs`**:
+primero el jugador, después el partido y por último sus estadísticas.
+
+## Ejemplo: perfil de un jugador
+
+`GET /jugadores/1/perfil`
+
+```json
+{
+  "jugador_id": 1,
+  "partidos_jugados": 2,
+  "totales": {
+    "minutos": 150,
+    "tiros_totales": 7,
+    "tiros_puerta": 3,
+    "pases_totales": 60,
+    "pases_completados": 50,
+    "pases_interceptados": 3,
+    "perdidas": 0,
+    "recuperaciones": 7,
+    "regates_intentados": 6,
+    "regates_exitosos": 4,
+    "goles": 1,
+    "asistencias": 1
+  },
+  "radar": {
+    "pase": 83.33,
+    "regate": 66.67,
+    "tiro": 42.86,
+    "defensa": 60.0,
+    "participacion": 93.8,
+    "eficacia": 100.0
+  }
+}
+```
+
+## Cómo se calcula el radar
+
+Todo vive en `services/analisis.py` como funciones puras (reciben listas de diccionarios y no
+tocan la base de datos). Los 6 ejes se devuelven en una escala de **0 a 100**:
+
+| Eje | Fórmula base | Tipo |
+| --- | --- | --- |
+| `pase` | `pases_completados / pases_totales × 100` | porcentaje directo |
+| `regate` | `regates_exitosos / regates_intentados × 100` | porcentaje directo |
+| `tiro` | `tiros_puerta / tiros_totales × 100` | porcentaje directo |
+| `defensa` | `(recuperaciones + pases_interceptados) × 90 / minutos` | por 90 minutos |
+| `participacion` | `minutos / partidos_jugados` | media por partido |
+| `eficacia` | `(goles + asistencias) × 90 / minutos` | por 90 minutos |
+
+Las tres métricas por 90 minutos y la participación se escalan contra un **tope según la posición**
+del jugador: `min(valor, tope) / tope × 100` (recorta en 100).
+
+| Posición | `defensa` | `participacion` | `eficacia` |
+| --- | --- | --- | --- |
+| `defensa` | 14 | 90 | 0.2 |
+| `medio` | 10 | 80 | 0.5 |
+| `delantero` | 5 | 75 | 1.2 |
+
+Si la posición no coincide con ninguna de las tres (por ejemplo `"Extremo Izquierdo"`), se usan
+los topes de `medio` como valor por defecto. Todas las divisiones están protegidas: si el
+denominador es 0 el resultado es 0.
+
+## Roadmap
+
+- [ ] Eventos por partido (pases, tiros, recuperaciones con coordenadas) y heatmap en el dashboard — aparcado en la rama `feature/eventos`.
+- [ ] Tests automáticos de `services/analisis.py` y de los endpoints de gestión.

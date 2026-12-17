@@ -15,6 +15,7 @@ consultas_obtener_partido_especifico_id = "SELECT * FROM partidos WHERE id = ?;"
 consulta_eliminar_partido = "DELETE FROM partidos WHERE id = ?;"
 consulta_modificacion_partido = "UPDATE partidos SET jornada = ? ,equipo_rival = ?, fecha = ?, goles_a_favor = ?, goles_en_contra = ? WHERE id = ?;"
 consultas_obtener_partido_especifico_jornada = "SELECT * FROM partidos WHERE jornada = ?;"
+consulta_eliminar_estadisticas_partido = "DELETE FROM estadisticas WHERE partido_id = ?;"
 
 # Endpoint para añadir partidos.
 @router.post("", response_model=PartidoSalida)
@@ -66,6 +67,7 @@ def consultas_partido_especifico(partido_id: int):
 def eliminar_partido(partido_id: int):
     con, cur = conexion.conexion_sql()
     try:
+        cur.execute(consulta_eliminar_estadisticas_partido,(partido_id,))
         cur.execute(consulta_eliminar_partido,(partido_id,))
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail= "Este partido no existe.")
