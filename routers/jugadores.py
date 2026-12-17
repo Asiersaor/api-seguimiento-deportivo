@@ -4,6 +4,8 @@ from fastapi import APIRouter, HTTPException
 from database import conexion
 from schemas.jugador import JugadorEntrada, JugadorSalida
 from schemas.estadistica import EstadisticasSalidas
+from schemas.perfil import PerfilJugadorSalida
+from services.analisis import calcular_perfil
 
 # Declaracion de router.
 
@@ -98,4 +100,19 @@ def consultar_estadisticas(jugador_id: int):
         con.close()
     return estadisticas
 
-
+@router.get("/{jugador_id}/perfil", response_model=PerfilJugadorSalida)
+def consultar_perfil(jugador_id: int):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_jugador, (jugador_id,))
+        jugador = cur.fetchone()
+        if jugador is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado este jugador.")
+        cur.execute(consulta_estadisticas, (jugador_id,))
+        estadisticas_jugador = cur.fetchall()
+        filas = [dict(jugador) for jugador in estadisticas_jugador]
+        perfil = calcular_perfil(filas, jugador["posicion"])
+        perfil = {"jugador_id": jugador_id, **perfil}
+    finally:
+        con.close()
+    return perfil
