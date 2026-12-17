@@ -17,6 +17,7 @@ consulta_jugadores_totales = "SELECT * FROM jugadores;"
 consulta_jugador = "SELECT * FROM jugadores WHERE id = ?;"
 consulta_eliminar_jugador = "DELETE FROM jugadores WHERE id = ?;"
 consulta_modificacion_jugador = "UPDATE jugadores SET nombre = ? ,dorsal = ?, posicion = ?, equipo = ? WHERE id = ?;"
+consulta_eliminar_estadisticas_jugador = "DELETE FROM estadisticas WHERE jugador_id = ?;"
 consulta_estadisticas = "SELECT * FROM estadisticas WHERE jugador_id = ?;"
 
 
@@ -64,6 +65,7 @@ def consulta_jugador_especifico(jugador_id: int):
 def eliminar_jugador(jugador_id: int):
     con, cur = conexion.conexion_sql()
     try:
+        cur.execute(consulta_eliminar_estadisticas_jugador, (jugador_id,))
         cur.execute(consulta_eliminar_jugador, (jugador_id,))
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="No se ha encontrado al jugador")
