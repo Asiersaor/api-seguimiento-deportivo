@@ -13,7 +13,8 @@ El backend hace todos los cálculos; el dashboard solo consume la API y dibuja l
 | --- | --- |
 | Lenguaje | Python 3.14 |
 | API | FastAPI + Pydantic |
-| Base de datos | SQLite (librería estándar `sqlite3`, sin ORM) |
+| Base de datos | PostgreSQL (Neon) con `psycopg` 3, sin ORM |
+| Configuración | `python-dotenv` (archivo `.env`) |
 | Dashboard | Streamlit + Plotly |
 | Cliente HTTP | requests |
 
@@ -31,9 +32,10 @@ El backend hace todos los cálculos; el dashboard solo consume la API y dibuja l
 ```
 API-Estadisticas-Futbolistas/
 ├── main.py                 # Aplicación FastAPI, registro de routers y creación de tablas
+├── .env                    # DATABASE_URL de Neon (ignorado por git)
 ├── database/
-│   ├── conexion.py         # conexion_sql() y crear_tablas()
-│   └── consultas.sql       # Esquema de las tablas
+│   ├── conexion.py         # Conexión a PostgreSQL y crear_tablas()
+│   └── consultas.sql       # Esquema PostgreSQL de las tablas
 ├── routers/
 │   ├── jugadores.py        # CRUD de jugadores + estadísticas + perfil
 │   ├── partidos.py         # CRUD de partidos
@@ -62,7 +64,20 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**1. API** (crea la base de datos `database/futbol.db` al arrancar):
+> En Windows: `py -3.14 -m venv venv` y `.\venv\Scripts\Activate.ps1`.
+
+**1. Configura la conexión a Neon**
+
+Crea un archivo `.env` en la raíz del proyecto con la cadena de conexión de tu proyecto de Neon:
+
+```dotenv
+DATABASE_URL=postgresql://usuario:password@host.neon.tech/neondb?sslmode=require
+```
+
+`.env` está en `.gitignore`, así que no se sube al repositorio. `database/conexion.py` carga esa
+variable al importar el módulo.
+
+**2. API** (crea las tablas en Neon al arrancar si no existen):
 
 ```bash
 uvicorn main:app --reload
@@ -71,7 +86,7 @@ uvicorn main:app --reload
 - API: http://127.0.0.1:8000
 - Documentación interactiva (Swagger): http://127.0.0.1:8000/docs
 
-**2. Dashboard** (en otra terminal, con la API en marcha):
+**3. Dashboard** (en otra terminal, con la API en marcha):
 
 ```bash
 streamlit run dashboard/app.py
@@ -81,6 +96,22 @@ streamlit run dashboard/app.py
 
 El dashboard usa `http://127.0.0.1:8000` por defecto; se puede cambiar con la variable de
 entorno `API_URL`.
+
+## Base de datos
+
+El esquema está en `database/consultas.sql` y se aplica al arrancar la API desde `crear_tablas()`.
+Las sentencias usan `CREATE TABLE IF NOT EXISTS`, por lo que se ejecutan en cada arranque sin
+borrar los datos existentes.
+
+| Tabla | Contenido |
+| --- | --- |
+| `jugadores` | `nombre`, `dorsal`, `posicion` y `equipo` |
+| `partidos` | `jornada`, `equipo_rival`, `fecha` y marcador |
+| `estadisticas` | 12 campos por jugador y partido |
+
+`estadisticas` tiene claves foráneas a `jugadores` y `partidos` con `ON DELETE CASCADE`, además de
+una restricción `UNIQUE (jugador_id, partido_id)`: al borrar un jugador o un partido se eliminan
+sus estadísticas, y no se puede repetir la misma pareja jugador-partido.
 
 ## Endpoints
 
@@ -95,7 +126,7 @@ entorno `API_URL`.
 | GET | `/jugadores/{jugador_id}/estadisticas` | Estadísticas por partido de un jugador |
 | GET | `/jugadores/{jugador_id}/perfil` | Perfil con totales y radar |
 | POST | `/partidos` | Crear partido |
-| GET | `/partidos` | Listar partidos |
+| GET | `/partidos` | Listar partidos (filtro opcional `?jornada=`) |
 | GET | `/partidos/{partido_id}` | Obtener un partido |
 | PUT | `/partidos/{partido_id}` | Modificar un partido |
 | DELETE | `/partidos/{partido_id}` | Eliminar un partido |

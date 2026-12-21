@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, HTTPException
 from database import conexion
-from sqlite3 import IntegrityError
+from psycopg.errors import UniqueViolation
 from schemas.estadistica import EstadisticasEntrada, EstadisticasSalidas
 
 # Declaracion de router.
@@ -11,12 +11,34 @@ router = APIRouter(prefix= "/partidos", tags=["Estadisticas por partido"])
 
 # Consultas SQL para los endpoints.
 
-consulta_añadir_estadisticas = "INSERT INTO estadisticas (jugador_id, partido_id, minutos, tiros_totales, tiros_puerta, pases_totales, pases_completados, pases_interceptados, perdidas, recuperaciones, regates_intentados, regates_exitosos, goles, asistencias) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?);"
-consulta_jugador_id = "SELECT * FROM jugadores WHERE id = ?;"
-consulta_partido_id = "SELECT * FROM partidos WHERE id = ?;"
-consulta_modificar_estadisticas = "UPDATE estadisticas SET minutos= ?, tiros_totales= ?, tiros_puerta = ?, pases_totales = ?, pases_completados = ?, pases_interceptados = ?, perdidas = ?, recuperaciones = ?, regates_intentados = ?, regates_exitosos = ?, goles = ?, asistencias = ? WHERE jugador_id = ? AND partido_id = ?;"
-consulta_estadistica = "SELECT id FROM estadisticas WHERE jugador_id = ? AND partido_id = ?;"
-consulta_eliminar_estadisticas = "DELETE FROM estadisticas WHERE jugador_id = ? AND partido_id = ?;"
+consulta_añadir_estadisticas = """
+INSERT INTO estadisticas (
+    jugador_id, partido_id, minutos, tiros_totales, tiros_puerta,
+    pases_totales, pases_completados, pases_interceptados, perdidas,
+    recuperaciones, regates_intentados, regates_exitosos, goles, asistencias
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+RETURNING id;
+"""
+consulta_jugador_id = "SELECT * FROM jugadores WHERE id = %s;"
+consulta_partido_id = "SELECT * FROM partidos WHERE id = %s;"
+consulta_modificar_estadisticas = """
+UPDATE estadisticas SET
+    minutos = %s,
+    tiros_totales = %s,
+    tiros_puerta = %s,
+    pases_totales = %s,
+    pases_completados = %s,
+    pases_interceptados = %s,
+    perdidas = %s,
+    recuperaciones = %s,
+    regates_intentados = %s,
+    regates_exitosos = %s,
+    goles = %s,
+    asistencias = %s
+WHERE jugador_id = %s AND partido_id = %s;
+"""
+consulta_estadistica = "SELECT id FROM estadisticas WHERE jugador_id = %s AND partido_id = %s;"
+consulta_eliminar_estadisticas = "DELETE FROM estadisticas WHERE jugador_id = %s AND partido_id = %s;"
 
 # Endpoint para añadir estadisticas.
 
@@ -39,9 +61,9 @@ def añadir_estadisticas(partido_id: int, jugador_id: int, datos: EstadisticasEn
                         datos.recuperaciones, datos.regates_intentados, datos.regates_exitosos,
                         datos.goles, datos.asistencias
                     ))
-        except IntegrityError:
+        except UniqueViolation:
             raise HTTPException(status_code=409, detail="Ya existe estadística de este jugador en este partido")
-        id = cur.lastrowid
+        id = cur.fetchone()["id"]
         estadisticas_salida = EstadisticasSalidas(
                         minutos=datos.minutos, tiros_totales=datos.tiros_totales,
                         tiros_puerta=datos.tiros_puerta, pases_totales=datos.pases_totales, pases_completados=datos.pases_completados,
