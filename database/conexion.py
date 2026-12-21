@@ -1,14 +1,19 @@
 # Imports de librerias.
 from pathlib import Path
-import sqlite3
+from dotenv import load_dotenv
+from psycopg.rows import dict_row
+import psycopg
+import os
 
+load_dotenv()
+DATABASE_URL = os.getenv("DATABASE_URL")
 carpeta_database = Path(__file__).parent
 
 # Declaracion de conexion y cursor.
 
 def conexion_sql():
-    con = sqlite3.connect(carpeta_database/"futbol.db")
-    con.row_factory = sqlite3.Row
+    con = psycopg.connect(DATABASE_URL)
+    con.row_factory = dict_row
     cur = con.cursor()
     return con, cur
 
@@ -18,7 +23,14 @@ def crear_tablas():
     conexion, cursor = conexion_sql()
     with open(carpeta_database/"consultas.sql", "r", encoding = "utf-8") as consultas_sql:
         consultas_read = consultas_sql.read()
-    cursor.executescript(consultas_read)
-    conexion.commit()
-    cursor.close()
-    conexion.close()
+    try:    
+        cursor.execute(consultas_read)
+    except Exception as e:
+        print(e)
+        conexion.rollback()
+        raise Exception("Ha ocurrido una Excepcion.")
+    else:
+        conexion.commit()
+    finally:
+        cursor.close()
+        conexion.close()

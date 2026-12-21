@@ -12,14 +12,13 @@ from services.analisis import calcular_perfil
 router = APIRouter(prefix= "/jugadores", tags=["Jugadores"])
 
 # Consultas SQL para los Endpoints
-consulta_añadir_jugador = "INSERT INTO jugadores (nombre, dorsal, posicion, equipo) VALUES (?,?,?,?);"
+consulta_añadir_jugador = "INSERT INTO jugadores (nombre, dorsal, posicion, equipo) VALUES (%s, %s, %s, %s) RETURNING id;"
 consulta_jugadores_totales = "SELECT * FROM jugadores;"
-consulta_jugador = "SELECT * FROM jugadores WHERE id = ?;"
-consulta_eliminar_jugador = "DELETE FROM jugadores WHERE id = ?;"
-consulta_modificacion_jugador = "UPDATE jugadores SET nombre = ? ,dorsal = ?, posicion = ?, equipo = ? WHERE id = ?;"
-consulta_eliminar_estadisticas_jugador = "DELETE FROM estadisticas WHERE jugador_id = ?;"
-consulta_estadisticas = "SELECT * FROM estadisticas WHERE jugador_id = ?;"
-
+consulta_jugador = "SELECT * FROM jugadores WHERE id = %s;"
+consulta_eliminar_jugador = "DELETE FROM jugadores WHERE id = %s;"
+consulta_modificacion_jugador = "UPDATE jugadores SET nombre = %s, dorsal = %s, posicion = %s, equipo = %s WHERE id = %s;"
+consulta_eliminar_estadisticas_jugador = "DELETE FROM estadisticas WHERE jugador_id = %s;"
+consulta_estadisticas = "SELECT * FROM estadisticas WHERE jugador_id = %s;"
 
 # Endpoint para añadir jugadores.
 @router.post("",response_model=JugadorSalida)
@@ -27,7 +26,7 @@ def añadir_jugador(jugador: JugadorEntrada):
     con, cur = conexion.conexion_sql()
     try:
         cur.execute(consulta_añadir_jugador, (jugador.nombre, jugador.dorsal, jugador.posicion, jugador.equipo))
-        jugador_identificador = cur.lastrowid
+        jugador_identificador = cur.fetchone()["id"]
         objeto_jugador = JugadorSalida(nombre=jugador.nombre, dorsal=jugador.dorsal, posicion=jugador.posicion, equipo=jugador.equipo, id=jugador_identificador)
         con.commit()
     finally:
