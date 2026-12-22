@@ -35,3 +35,15 @@ CREATE TABLE IF NOT EXISTS estadisticas (
     asistencias INTEGER NOT NULL DEFAULT 0,
     CONSTRAINT uq_estadisticas_jugador_partido UNIQUE (jugador_id, partido_id)
 );
+
+CREATE TABLE IF NOT EXISTS estadisticas_porteros (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    jugador_id INTEGER NOT NULL REFERENCES jugadores(id) ON DELETE CASCADE,
+    partido_id INTEGER NOT NULL REFERENCES partidos(id) ON DELETE CASCADE,
+    minutos INTEGER NOT NULL DEFAULT 0,
+    paradas INTEGER NOT NULL DEFAULT 0,
+    goles_encajados INTEGER NOT NULL DEFAULT 0,
+    pases_totales INTEGER NOT NULL DEFAULT 0,
+    pases_completados INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT uq_estadisticas_porteros_jugador_partido UNIQUE (jugador_id, partido_id)
+);

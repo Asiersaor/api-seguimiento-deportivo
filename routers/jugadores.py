@@ -3,9 +3,10 @@
 from fastapi import APIRouter, HTTPException
 from database import conexion
 from schemas.jugador import JugadorEntrada, JugadorSalida
-from schemas.estadistica import EstadisticasSalidas
-from schemas.perfil import PerfilJugadorSalida
-from services.analisis import calcular_perfil
+from schemas.estadistica import EstadisticasPorterosSalidas, EstadisticasSalidas
+from schemas.perfil import PerfilJugadorSalida, PerfilPorterosSalida
+from services.analisis import calcular_perfil, calcular_perfil_porteros
+from services.posiciones import existe_posicion, familia_posicion
 
 # Declaracion de router.
 
@@ -19,12 +20,15 @@ consulta_eliminar_jugador = "DELETE FROM jugadores WHERE id = %s;"
 consulta_modificacion_jugador = "UPDATE jugadores SET nombre = %s, dorsal = %s, posicion = %s, equipo = %s WHERE id = %s;"
 consulta_eliminar_estadisticas_jugador = "DELETE FROM estadisticas WHERE jugador_id = %s;"
 consulta_estadisticas = "SELECT * FROM estadisticas WHERE jugador_id = %s;"
+consulta_estadisticas_porteros = "SELECT * FROM estadisticas_porteros WHERE jugador_id = %s;"
 
 # Endpoint para añadir jugadores.
 @router.post("",response_model=JugadorSalida)
 def añadir_jugador(jugador: JugadorEntrada):
     con, cur = conexion.conexion_sql()
     try:
+        if not existe_posicion(jugador.posicion):
+            raise HTTPException(status_code=422, detail="Posicion invalida.")
         cur.execute(consulta_añadir_jugador, (jugador.nombre, jugador.dorsal, jugador.posicion, jugador.equipo))
         jugador_identificador = cur.fetchone()["id"]
         objeto_jugador = JugadorSalida(nombre=jugador.nombre, dorsal=jugador.dorsal, posicion=jugador.posicion, equipo=jugador.equipo, id=jugador_identificador)
@@ -77,6 +81,8 @@ def eliminar_jugador(jugador_id: int):
 def modificar_jugador(jugador: JugadorEntrada, jugador_id: int):
     con, cur = conexion.conexion_sql()
     try:
+        if not existe_posicion(jugador.posicion):
+            raise HTTPException(status_code=422, detail="Posicion invalida.")
         cur.execute(consulta_modificacion_jugador, (jugador.nombre, jugador.dorsal, jugador.posicion, jugador.equipo, jugador_id))
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="No se ha encontrado al jugador")
@@ -101,7 +107,20 @@ def consultar_estadisticas(jugador_id: int):
         con.close()
     return estadisticas
 
-@router.get("/{jugador_id}/perfil", response_model=PerfilJugadorSalida)
+@router.get("/{jugador_id}/estadisticas_porteros", response_model=list[EstadisticasPorterosSalidas])
+def consultar_estadisticas_porteros(jugador_id: int):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_jugador, (jugador_id,))
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado este jugador.")
+        cur.execute(consulta_estadisticas_porteros, (jugador_id,))
+        estadisticas = [dict(fila) for fila in cur.fetchall()]
+    finally:
+        con.close()
+    return estadisticas
+
+@router.get("/{jugador_id}/perfil", response_model=PerfilJugadorSalida | PerfilPorterosSalida)
 def consultar_perfil(jugador_id: int):
     con, cur = conexion.conexion_sql()
     try:
@@ -109,10 +128,14 @@ def consultar_perfil(jugador_id: int):
         jugador = cur.fetchone()
         if jugador is None:
             raise HTTPException(status_code=404, detail="No se ha encontrado este jugador.")
-        cur.execute(consulta_estadisticas, (jugador_id,))
-        estadisticas_jugador = cur.fetchall()
-        filas = [dict(jugador) for jugador in estadisticas_jugador]
-        perfil = calcular_perfil(filas, jugador["posicion"])
+        if familia_posicion(jugador["posicion"]) == "portero":
+            cur.execute(consulta_estadisticas_porteros, (jugador_id,))
+            filas = [dict(jugador) for jugador in cur.fetchall()]
+            perfil = calcular_perfil_porteros(filas)
+        else:
+            cur.execute(consulta_estadisticas, (jugador_id,))
+            filas = [dict(jugador) for jugador in cur.fetchall()]
+            perfil = calcular_perfil(filas, jugador["posicion"])
         perfil = {"jugador_id": jugador_id, **perfil}
     finally:
         con.close()

@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException
 from database import conexion
 from psycopg.errors import UniqueViolation
-from schemas.estadistica import EstadisticasEntrada, EstadisticasSalidas
+from schemas.estadistica import EstadisticasEntrada, EstadisticasSalidas, EstadisticasPorterosEntrada, EstadisticasPorterosSalidas
 
 # Declaracion de router.
 
@@ -39,6 +39,24 @@ WHERE jugador_id = %s AND partido_id = %s;
 """
 consulta_estadistica = "SELECT id FROM estadisticas WHERE jugador_id = %s AND partido_id = %s;"
 consulta_eliminar_estadisticas = "DELETE FROM estadisticas WHERE jugador_id = %s AND partido_id = %s;"
+consulta_añadir_estadisticas_porteros = """
+INSERT INTO estadisticas_porteros (
+    jugador_id, partido_id, minutos, paradas, goles_encajados,
+    pases_totales, pases_completados
+) VALUES (%s, %s, %s, %s, %s, %s, %s)
+RETURNING id;
+"""
+consulta_modificar_estadisticas_porteros = """
+UPDATE estadisticas_porteros SET
+    minutos = %s,
+    paradas = %s,
+    goles_encajados = %s,
+    pases_totales = %s,
+    pases_completados = %s
+WHERE jugador_id = %s AND partido_id = %s;
+"""
+consulta_estadisticas_porteros = "SELECT id FROM estadisticas_porteros WHERE jugador_id = %s AND partido_id = %s;"
+consulta_eliminar_estadistica_porteros = "DELETE FROM estadisticas_porteros WHERE jugador_id = %s AND partido_id = %s;"
 
 # Endpoint para añadir estadisticas.
 
@@ -128,5 +146,81 @@ def eliminar_estadisticas(partido_id: int, jugador_id: int):
 
 # Endpoint para consultar estadisticas.
 
+@router.post("/{partido_id}/{jugador_id}/estadisticas_porteros", response_model=EstadisticasPorterosSalidas)
+def añadir_estadisticas_porteros(partido_id: int, jugador_id: int, datos: EstadisticasPorterosEntrada):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_jugador_id, (jugador_id,))
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado el jugador.")
+        cur.execute(consulta_partido_id, (partido_id,))
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado el partido.")
+        try:
+            cur.execute(consulta_añadir_estadisticas_porteros, 
+                    (
+                        jugador_id , partido_id, datos.minutos, 
+                        datos.paradas, datos.goles_encajados, datos.pases_totales, 
+                        datos.pases_completados
+                    ))
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail="Ya existe estadística de este jugador en este partido")
+        id = cur.fetchone()["id"]
+        estadisticas_porteros_salida = EstadisticasPorterosSalidas(
+                        minutos=datos.minutos, paradas=datos.paradas,
+                        goles_encajados=datos.goles_encajados, pases_totales=datos.pases_totales,
+                        pases_completados=datos.pases_completados, id=id,
+                        jugador_id=jugador_id, partido_id= partido_id
+                                                )
+        con.commit()
+    finally:
+        con.close()
+    return estadisticas_porteros_salida
 
+@router.put("/{partido_id}/{jugador_id}/estadisticas_porteros", response_model=EstadisticasPorterosSalidas)
+def editar_estadisticas_porteros(partido_id: int, jugador_id: int, datos: EstadisticasPorterosEntrada):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_jugador_id, (jugador_id,))
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado el jugador.")
+        cur.execute(consulta_partido_id, (partido_id,))
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="No se ha encontrado el partido.")
+        cur.execute(consulta_estadisticas_porteros, (jugador_id, partido_id)) 
+        fila = cur.fetchone()
+        if fila is None:
+            raise HTTPException(status_code=404, detail="No hay estadísticas de este jugador en este partido.")
+        id_estadisticas_porteros = fila["id"]
+        cur.execute(consulta_modificar_estadisticas_porteros, 
+                        (
+                        datos.minutos, 
+                        datos.paradas, datos.goles_encajados, datos.pases_totales, 
+                        datos.pases_completados, jugador_id , partido_id
+                            ))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail= "No hay estadisticas de este jugador en este partido.")
+        estadisticas_porteros_salida = EstadisticasPorterosSalidas(
+                        minutos=datos.minutos, paradas=datos.paradas,
+                        goles_encajados=datos.goles_encajados, pases_totales=datos.pases_totales,
+                        pases_completados=datos.pases_completados, id=id_estadisticas_porteros,
+                        jugador_id=jugador_id, partido_id= partido_id
+                                                )
+        con.commit()
+    finally:
+        con.close()
+    return estadisticas_porteros_salida
+
+# Endpoint para eliminar las estadisticas de un jugador en un partido.
+
+@router.delete("/{partido_id}/{jugador_id}/estadisticas_porteros", status_code=204)
+def eliminar_estadisticas_porteros(partido_id: int, jugador_id: int):
+    con, cur = conexion.conexion_sql()
+    try:
+        cur.execute(consulta_eliminar_estadistica_porteros, (jugador_id, partido_id))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="No hay estadísticas de este jugador en este partido.")
+        con.commit()
+    finally:
+        con.close()
         

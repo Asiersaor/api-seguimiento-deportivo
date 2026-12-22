@@ -24,3 +24,15 @@ class EstadisticasSalidas(EstadisticasEntrada):
     id: int = Field(ge=0)
     jugador_id: int = Field(ge=0)
     partido_id: int = Field(ge=0)
+
+class EstadisticasPorterosEntrada(BaseModel):
+    minutos: int = Field(ge=0)
+    paradas: int = Field(ge=0)
+    goles_encajados: int = Field(ge=0)
+    pases_totales: int = Field(ge=0)
+    pases_completados: int = Field(ge=0)
+
+class EstadisticasPorterosSalidas(EstadisticasPorterosEntrada):
+    id: int = Field(ge=0)
+    jugador_id: int = Field(ge=0)
+    partido_id: int = Field(ge=0)
