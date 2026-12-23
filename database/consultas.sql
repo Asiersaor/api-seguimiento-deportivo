@@ -47,3 +47,13 @@ CREATE TABLE IF NOT EXISTS estadisticas_porteros (
     pases_completados INTEGER NOT NULL DEFAULT 0,
     CONSTRAINT uq_estadisticas_porteros_jugador_partido UNIQUE (jugador_id, partido_id)
 );
+
+CREATE TABLE IF NOT EXISTS usuarios (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    usuario TEXT NOT NULL,
+    email TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_usuarios_usuario UNIQUE(usuario),
+    CONSTRAINT uq_usuarios_email UNIQUE(email)
+);

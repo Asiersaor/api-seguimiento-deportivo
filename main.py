@@ -2,7 +2,7 @@
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
-from routers import partidos, estadisticas, jugadores, posiciones
+from routers import partidos, estadisticas, jugadores, posiciones, usuarios
 from database.conexion import crear_tablas
 # Declaracion de aplicacion.
 
@@ -19,6 +19,7 @@ app.include_router(partidos.router)
 app.include_router(estadisticas.router)
 app.include_router(jugadores.router)
 app.include_router(posiciones.router)
+app.include_router(usuarios.router)
 
 # Operacion de inicio.
 
